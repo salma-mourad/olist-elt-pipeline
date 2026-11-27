@@ -1,0 +1,16 @@
+# Données (trop volumineuses pour GitHub : à télécharger depuis Kaggle)
+Data/*.csv
+
+# Résultats générés par le pipeline
+outputs/
+
+# Environnement Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# IDE / macOS
+.idea/
+.DS_Store
