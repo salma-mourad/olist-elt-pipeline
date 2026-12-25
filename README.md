@@ -72,6 +72,42 @@ python run_pipeline.py
 Les CSV sont à placer dans `Data/` ([dataset Olist sur Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)).
 La connexion par défaut est `postgresql://<user>@localhost:5432/postgres` ; elle se modifie avec la variable d'environnement `OLIST_DB_URL`.
 
+## Version Databricks
+
+Le dossier [`databricks/`](databricks/) contient un notebook qui reprend tout le pipeline (chargement, modèle en étoile, contrôles qualité, analyses), adapté à **Databricks Free Edition**. Le pipeline PostgreSQL reste la version de référence et n'est pas modifié.
+
+### Pourquoi Databricks ?
+
+- **Tout au même endroit** : fichiers, tables, SQL, Python et résultats dans un seul notebook, sans base de données à installer.
+- **Passage à l'échelle** : Spark répartit les calculs sur plusieurs machines. Olist (≈ 100 000 commandes) tient largement dans PostgreSQL ; l'intérêt est ici de montrer que le même modèle se transpose sur une plateforme conçue pour de plus gros volumes.
+- **Tables Delta** : écritures transactionnelles et historique des versions.
+
+### Ce qui change par rapport à PostgreSQL
+
+| PostgreSQL | Databricks |
+|---|---|
+| `COPY` vers le schéma `raw` | lecture des CSV depuis un volume Unity Catalog vers `olist_raw` |
+| `generate_series` | `explode(sequence(...))` |
+| `(ARRAY_AGG(... ORDER BY ...))[1]` | `max_by(...)` |
+| `EXTRACT(EPOCH FROM ...)` | `timestampdiff(SECOND, ...)` |
+| `x::TYPE` | `CAST(x AS TYPE)` |
+| `INITCAP` | expression régulière (les règles de découpage des mots diffèrent) |
+| index | supprimés (pas d'index sur les tables Delta) |
+| clés primaires et étrangères | deux contrôles qualité supplémentaires (Databricks n'applique pas ces contraintes) |
+
+### Exécuter le notebook
+
+1. Dans Databricks, **Workspace** → menu ⋮ → **Import** → `databricks/olist_databricks.ipynb`.
+2. Exécuter la première cellule de code : elle crée les schémas `olist_raw` et `olist_analytics`, et le volume `olist_raw.csv`.
+3. **New** → **Add or upload data** → **Upload files to a volume** : déposer les 8 CSV dans `/Volumes/workspace/olist_raw/csv`.
+4. Cliquer sur **Run all**. La section 4 compare les résultats aux chiffres de référence ci-dessus.
+
+### État des tests
+
+Le notebook a été vérifié en local avec Apache Spark 4.0 (Spark Connect), en comparant ses tables et ses analyses à celles du pipeline PostgreSQL : aucun écart.
+
+Il a ensuite été exécuté sur Databricks Free Edition avec le dataset complet (décembre 2026) : les cinq chiffres de référence (commandes livrées, chiffre d'affaires, taux de retard, notes moyennes à l'heure et en retard) sont identiques à ceux de PostgreSQL.
+
 ## Structure
 
 ```
@@ -80,6 +116,7 @@ pipeline/                code Python (config, chargement, transformation, qualit
 sql/transform/           construction du modèle en étoile
 sql/quality/             contrôles qualité
 sql/analyses/            requêtes d'analyse
+databricks/              notebook Databricks (version Spark du pipeline)
 main.ipynb               exploration initiale (EDA)
 olist_dashboard.twbx     classeur Tableau (avec extrait des données)
 olist_dashboard.png      aperçu du dashboard
